@@ -6,6 +6,7 @@
     let added = null;
     let categories = [];
     let medicines = [];
+    let offers = [];
     let loading = true;
     let search = (ctx.params && ctx.params.get("q")) || "";
 
@@ -30,16 +31,19 @@
       }
       return (
         '<div class="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm">' +
-          '<div class="flex h-44 items-center justify-center bg-muted">' +
+          '<div class="relative flex h-44 items-center justify-center bg-muted">' +
             (med.image
               ? '<img src="' + esc(med.image) + '" alt="' + esc(med.name) + '" class="h-full w-full object-cover" loading="lazy" />'
               : icon("Package", "h-10 w-10 text-muted-foreground")) +
+            offerBadgeHtml(med) +
           "</div>" +
           '<div class="flex flex-1 flex-col p-4">' +
+            brandHtml(med) +
             '<h3 dir="auto" class="font-bold text-foreground">' + esc(med.name) + "</h3>" +
             '<p dir="auto" class="mt-1 line-clamp-2 flex-1 text-sm text-muted-foreground">' + esc(med.description) + "</p>" +
+            usageHtml(med) +
             '<div class="mt-3 flex items-center justify-between">' +
-              '<span class="text-lg font-bold text-primary">' + money(med.price) + "</span>" +
+              priceBlockHtml(med) +
               '<span class="text-xs font-medium ' + (med.quantity > 0 ? "text-success" : "text-destructive") + '">' +
                 (med.quantity > 0 ? tr("shop.inStock", { n: med.quantity }) : tr("shop.outOfStock")) + "</span>" +
             "</div>" +
@@ -61,6 +65,13 @@
         '<div id="shop-root" class="min-h-screen bg-background">' +
           appHeader(false) +
           '<main class="mx-auto max-w-6xl px-4 py-8">' +
+            (offers.length
+              ? '<section class="mb-10 rounded-3xl border border-primary/30 bg-primary/5 p-5">' +
+                  '<h2 class="text-xl font-bold text-foreground">🔥 ' + tr("offers.title") + '</h2>' +
+                  '<p class="mb-4 text-sm text-muted-foreground">' + tr("offers.sub") + '</p>' +
+                  '<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">' + offers.map(cardHtml).join("") + "</div>" +
+                "</section>"
+              : "") +
             '<h1 class="text-2xl font-bold text-foreground">' + tr("shop.title") + '</h1>' +
             '<input id="shop-search" type="search" dir="auto" autocomplete="off" placeholder="' + esc(tr("common.searchByName")) + '" value="' + esc(search) + '" class="mt-4 ' + INPUT_CLS + ' sm:max-w-md" />' +
             '<div class="mt-5 flex flex-wrap gap-2">' +
@@ -107,7 +118,7 @@
         return;
       }
       const id = Number(t.dataset.add || t.dataset.inc || t.dataset.dec);
-      const med = medicines.find((m) => m.id === id);
+      const med = medicines.find((m) => m.id === id) || offers.find((m) => m.id === id);
       const inCart = Cart.items.find((i) => i.medicineId === id);
       if (t.dataset.add !== undefined && med) handleAdd(med);
       else if (t.dataset.inc !== undefined && inCart) Cart.updateQuantity(id, inCart.quantity + 1);
@@ -129,6 +140,7 @@
     if (!ctx.isCurrent()) return;
     if (error) console.error(error);
     categories = cats || [];
+    loadFeaturedOffers().then((o) => { if (ctx.isCurrent()) { offers = o; render(); } });
     await loadMedicines();
   };
 

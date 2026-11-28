@@ -5,11 +5,25 @@
   const TITLES = {
     "/": "title.home", "/auth": "title.auth", "/shop": "title.shop", "/cart": "title.cart", "/orders": "title.orders",
     "/admin": "title.admin", "/help": "title.help", "/cheaper": "title.cheaper", "/unavailable": "title.unavailable",
-    "/notifications": "title.notifications",
+    "/notifications": "title.notifications", "/reset-password": "title.reset",
   };
   const setTitle = (path) => { document.title = tr(TITLES[path] || "title.default"); };
   const app = document.getElementById("app");
   const AUTHENTICATED = ["/shop", "/cart", "/orders", "/admin", "/help", "/cheaper", "/unavailable", "/notifications"];
+
+  // Opened from a "reset password" email link (index.html?reset=1#access_token=…&type=recovery, or #error=… when expired)
+  let openResetPage = false;
+  (function () {
+    const h = window.location.hash.slice(1);
+    const fromResetEmail = new URLSearchParams(window.location.search).get("reset") === "1";
+    if (fromResetEmail || /(^|&)type=recovery(&|$)/.test(h)) {
+      const hasToken = /(^|&)access_token=/.test(h);
+      if (hasToken || /(^|&)error/.test(h)) {
+        sessionStorage.setItem(RECOVERY_KEY, hasToken ? "1" : "invalid");
+        openResetPage = true;
+      }
+    }
+  })();
 
   function parseHash() {
     const h = window.location.hash.slice(1) || "/";
@@ -45,6 +59,14 @@
       // a page registers how to re-draw itself when the language button is pressed
       onLang: (fn) => { langRender = { tk, fn }; },
     };
+    if (openResetPage) {
+      app.innerHTML = '<div class="flex min-h-screen items-center justify-center bg-background"><p class="text-muted-foreground">' + tr("common.loading") + "</p></div>";
+      await db.auth.getSession(); // let the sign-in service read the link first
+      if (!ctx.isCurrent()) return;
+      openResetPage = false;
+      window.history.replaceState(window.history.state, "", window.location.pathname + "#/reset-password");
+      return route();
+    }
     setTitle(path);
     window.scrollTo(0, 0);
 
@@ -58,6 +80,7 @@
       switch (path) {
         case "/": return pageHome(app, ctx);
         case "/auth": return pageAuth(app, ctx);
+        case "/reset-password": return await pageReset(app, ctx);
         case "/shop": return await pageShop(app, ctx);
         case "/cart": return pageCart(app, ctx);
         case "/orders": return await pageOrders(app, ctx);

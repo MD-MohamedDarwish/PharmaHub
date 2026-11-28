@@ -11,6 +11,8 @@
     ShieldCheck: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
     Truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     ClipboardList: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+    Eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+    EyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
     Languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
   };
 
@@ -114,8 +116,7 @@
       '<header id="app-header" data-admin="' + (isAdmin ? "1" : "0") + '" class="sticky top-0 z-10 border-b bg-card/95 backdrop-blur">' +
         '<div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">' +
           '<a href="#' + (isAdmin ? "/admin" : "/shop") + '" class="flex items-center gap-2">' +
-            '<div class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">' + icon("Pill", "h-4 w-4 text-primary-foreground") + "</div>" +
-            '<span class="text-lg font-bold text-foreground">PharmaHUB</span>' +
+            '<img src="img/pharmahub-logo.png" alt="PharmaHub" class="h-10 w-auto rounded-md" />' +
           "</a>" +
           '<nav class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 sm:gap-x-5">' + nav + langToggleHtml() +
             '<button data-action="signout" class="flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-destructive">' +

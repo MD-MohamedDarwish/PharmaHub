@@ -1,4 +1,4 @@
-// Landing page and Sign in / Register page.
+// Landing page, Sign in / Register page, and the Set-a-new-password page.
 (function () {
   // ---------------- Landing ----------------
   window.pageHome = function (app) {
@@ -28,6 +28,7 @@
               '<a href="#/auth" class="rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90">' + tr("home.getStarted") + '</a>' +
             "</div>" +
           "</section>" +
+          '<div id="home-offers"></div>' +
           '<section class="mx-auto grid max-w-6xl gap-6 px-4 pb-20 sm:grid-cols-3">' +
             features.map((f) =>
               '<div class="rounded-2xl border bg-card p-6 shadow-sm">' +
@@ -38,12 +39,34 @@
           "</section>" +
         "</main>" +
       "</div>";
+    // Top Offers strip (silently stays hidden if the products can't be read before sign-in)
+    loadFeaturedOffers().then((offers) => {
+      const slot = document.getElementById("home-offers");
+      if (slot) slot.innerHTML = homeOffersHtml(offers);
+    });
   };
+
+  // Set when the page is opened from a "reset password" email link (read by app.js and the reset page)
+  window.RECOVERY_KEY = "pharmahub-recovery";
+
+  // Password box with a show / hide button (s.showPw keeps the choice while the page re-draws)
+  function passwordField(s, key, label, autocomplete) {
+    return "<div>" + '<label class="mb-1 block text-sm font-medium text-foreground">' + label + "</label>" +
+      '<div class="relative">' +
+        '<input data-f="' + key + '" type="' + (s.showPw ? "text" : "password") + '" autocomplete="' + autocomplete + '" dir="ltr" class="' + INPUT_CLS + ' pe-10" value="' + esc(s[key]) + '" required minlength="6" />' +
+        '<button type="button" data-action="toggle-pw" aria-label="' + esc(s.showPw ? tr("auth.hidePw") : tr("auth.showPw")) + '" title="' + esc(s.showPw ? tr("auth.hidePw") : tr("auth.showPw")) + '" class="absolute inset-y-0 end-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground">' +
+          icon(s.showPw ? "EyeOff" : "Eye", "h-4 w-4") + "</button>" +
+      "</div>" +
+    "</div>";
+  }
 
   // ---------------- Auth ----------------
   window.pageAuth = function (app, ctx) {
     const redirectTo = ctx.params.get("redirect") || undefined;
-    const s = { mode: "login", role: "user", email: "", password: "", name: "", phone: "", error: null, notice: null, loading: false };
+    const s = {
+      mode: ctx.params.get("mode") === "forgot" ? "forgot" : "login", role: "user", email: "", password: "", name: "", phone: "",
+      showPw: false, error: null, notice: ctx.params.get("reset") === "done" ? tr("auth.pwUpdated") : null, loading: false,
+    };
 
     async function routeByRole(userId) {
       const { data: roles } = await db.from("user_roles").select("role").eq("user_id", userId);
@@ -68,12 +91,33 @@
           s.mode = req.status === "pending" ? "pending" : "rejected";
           return;
         }
+        // An admin account must choose "Admin" — it cannot get in through "Normal User".
+        if (alreadyAdmin && s.role === "user") {
+          await db.auth.signOut();
+          throw new Error(tr("auth.isAdminAccount"));
+        }
         const hasRole = roles && roles.some((r) => r.role === s.role);
         if (!hasRole) {
           await db.auth.signOut();
           throw new Error(s.role === "admin" ? tr("auth.noAdminRole") : tr("auth.noUserRole"));
         }
         await routeByRole(data.user.id);
+      } catch (err) {
+        s.error = err instanceof Error ? err.message : tr("auth.signinFailed");
+      } finally {
+        s.loading = false; render();
+      }
+    }
+
+    // Forgot password: email a link that opens the "set a new password" page
+    async function handleForgot(e) {
+      e.preventDefault();
+      s.error = null; s.notice = null; s.loading = true; render();
+      try {
+        const page = window.location.href.split("#")[0].split("?")[0];
+        const { error } = await db.auth.resetPasswordForEmail(s.email.trim(), { redirectTo: page + "?reset=1" });
+        if (error) throw error;
+        s.notice = tr("auth.linkSent");
       } catch (err) {
         s.error = err instanceof Error ? err.message : tr("auth.signinFailed");
       } finally {
@@ -140,6 +184,33 @@
         document.getElementById("back-login").addEventListener("click", () => { s.mode = "login"; s.error = null; s.notice = null; render(); });
         return;
       }
+      if (s.mode === "forgot") {
+        app.innerHTML =
+          '<div id="auth-root" class="flex min-h-screen items-center justify-center bg-background px-4">' +
+            '<div class="w-full max-w-md rounded-2xl border bg-card p-8 shadow-sm">' +
+              '<div class="-mt-2 mb-2 flex justify-end">' + langToggleHtml() + "</div>" +
+              '<div class="mb-6 flex flex-col items-center text-center">' +
+                '<div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary">' + icon("Pill", "h-6 w-6 text-primary-foreground") + "</div>" +
+                '<h1 class="mt-3 text-2xl font-bold text-foreground">' + tr("auth.forgotTitle") + "</h1>" +
+                '<p class="mt-1 text-sm text-muted-foreground">' + tr("auth.forgotText") + "</p>" +
+              "</div>" +
+              '<form id="forgot-form" class="space-y-4">' +
+                '<div><label class="mb-1 block text-sm font-medium text-foreground">' + tr("auth.email") + '</label><input data-f="email" type="email" autocomplete="email" class="' + INPUT_CLS + '" value="' + esc(s.email) + '" required /></div>' +
+                (s.error ? '<p class="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">' + esc(tErr(s.error)) + "</p>" : "") +
+                (s.notice ? '<p class="rounded-lg bg-success/15 px-3 py-2 text-sm text-success">' + esc(tErr(s.notice)) + "</p>" : "") +
+                '<button type="submit" ' + (s.loading ? "disabled" : "") + ' class="w-full rounded-lg bg-primary py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60">' +
+                  (s.loading ? tr("auth.wait") : tr("auth.sendLink")) + "</button>" +
+              "</form>" +
+              '<button type="button" data-mode="login" class="mt-3 w-full rounded-lg border border-input bg-background py-2.5 text-sm font-medium text-foreground hover:bg-muted">' + tr("auth.backToSignin") + "</button>" +
+            "</div>" +
+          "</div>";
+        app.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+          s.mode = b.dataset.mode; s.error = null; s.notice = null; render();
+        }));
+        app.querySelectorAll("[data-f]").forEach((i) => i.addEventListener("input", (e) => { s[i.dataset.f] = e.target.value; }));
+        document.getElementById("forgot-form").addEventListener("submit", handleForgot);
+        return;
+      }
       const login = s.mode === "login";
       const lbl = '<label class="mb-1 block text-sm font-medium text-foreground">';
       app.innerHTML =
@@ -170,7 +241,8 @@
                 : "<div>" + lbl + tr("auth.fullName") + '</label><input data-f="name" class="' + INPUT_CLS + '" value="' + esc(s.name) + '" required /></div>' +
                   "<div>" + lbl + tr("auth.phone") + '</label><input data-f="phone" class="' + INPUT_CLS + '" value="' + esc(s.phone) + '" /></div>') +
               "<div>" + lbl + tr("auth.email") + '</label><input data-f="email" type="email" class="' + INPUT_CLS + '" value="' + esc(s.email) + '" required /></div>' +
-              "<div>" + lbl + tr("auth.password") + '</label><input data-f="password" type="password" class="' + INPUT_CLS + '" value="' + esc(s.password) + '" required minlength="6" /></div>' +
+              passwordField(s, "password", tr("auth.password"), login ? "current-password" : "new-password") +
+              (login ? '<div class="-mt-2 text-end"><button type="button" data-mode="forgot" class="text-xs font-semibold text-primary hover:underline">' + tr("auth.forgot") + "</button></div>" : "") +
               (s.error ? '<p class="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">' + esc(tErr(s.error)) + "</p>" : "") +
               (s.notice ? '<p class="rounded-lg bg-success/15 px-3 py-2 text-sm text-success">' + esc(tErr(s.notice)) + "</p>" : "") +
               '<button type="submit" ' + (s.loading ? "disabled" : "") + ' class="w-full rounded-lg bg-primary py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60">' +
@@ -186,12 +258,87 @@
         s.mode = b.dataset.mode; s.error = null; s.notice = null; render();
       }));
       app.querySelectorAll("[data-role]").forEach((b) => b.addEventListener("click", () => { s.role = b.dataset.role; render(); }));
+      app.querySelectorAll('[data-action="toggle-pw"]').forEach((b) => b.addEventListener("click", () => { s.showPw = !s.showPw; render(); }));
       app.querySelectorAll("[data-f]").forEach((i) => i.addEventListener("input", (e) => { s[i.dataset.f] = e.target.value; }));
       document.getElementById("auth-form").addEventListener("submit", login ? handleLogin : handleSignup);
     }
 
     ctx.onLang(render);
     app.innerHTML = '<div id="auth-root"></div>';
+    render();
+  };
+
+  // ---------------- Set a new password (opened from the reset email link) ----------------
+  window.pageReset = async function (app, ctx) {
+    const s = { password: "", password2: "", showPw: false, error: null, loading: false, valid: false };
+    const fromLink = sessionStorage.getItem(RECOVERY_KEY) === "1";
+    const { data } = await db.auth.getUser();
+    if (!ctx.isCurrent()) return;
+    s.valid = fromLink && !!(data && data.user);
+
+    async function leave(to) {
+      sessionStorage.removeItem(RECOVERY_KEY);
+      if (fromLink) await db.auth.signOut();
+      navigate(to, true);
+    }
+
+    async function handleSave(e) {
+      e.preventDefault();
+      s.error = null;
+      if (s.password.length < 6) { s.error = tr("err.pwShort", { 1: 6 }); render(); return; }
+      if (s.password !== s.password2) { s.error = tr("auth.pwMismatch"); render(); return; }
+      s.loading = true; render();
+      try {
+        const { error } = await db.auth.updateUser({ password: s.password });
+        if (error) throw error;
+        await leave("/auth?reset=done"); // sign in again with the new password
+        return;
+      } catch (err) {
+        s.error = err instanceof Error ? err.message : tr("auth.pwUpdateFailed");
+      }
+      s.loading = false; render();
+    }
+
+    function render() {
+      if (!document.getElementById("reset-root")) return; // navigated away
+      const head = (title, text) =>
+        '<div class="mb-6 flex flex-col items-center text-center">' +
+          '<div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary">' + icon("Pill", "h-6 w-6 text-primary-foreground") + "</div>" +
+          '<h1 class="mt-3 text-2xl font-bold text-foreground">' + title + "</h1>" +
+          '<p class="mt-1 text-sm text-muted-foreground">' + text + "</p>" +
+        "</div>";
+      const backBtn = '<button type="button" id="back-login" class="mt-3 w-full rounded-lg border border-input bg-background py-2.5 text-sm font-medium text-foreground hover:bg-muted">' + tr("auth.backToSignin") + "</button>";
+      app.innerHTML =
+        '<div id="reset-root" class="flex min-h-screen items-center justify-center bg-background px-4">' +
+          '<div class="w-full max-w-md rounded-2xl border bg-card p-8 shadow-sm">' +
+            '<div class="-mt-2 mb-2 flex justify-end">' + langToggleHtml() + "</div>" +
+            (s.valid
+              ? head(tr("auth.newPwTitle"), tr("auth.newPwText")) +
+                '<form id="reset-form" class="space-y-4">' +
+                  passwordField(s, "password", tr("auth.newPassword"), "new-password") +
+                  passwordField(s, "password2", tr("auth.confirmPassword"), "new-password") +
+                  (s.error ? '<p class="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">' + esc(tErr(s.error)) + "</p>" : "") +
+                  '<button type="submit" ' + (s.loading ? "disabled" : "") + ' class="w-full rounded-lg bg-primary py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60">' +
+                    (s.loading ? tr("auth.wait") : tr("auth.savePw")) + "</button>" +
+                "</form>" + backBtn
+              : head(tr("auth.linkInvalidTitle"), tr("auth.linkInvalid")) +
+                '<button type="button" id="new-link" class="w-full rounded-lg bg-primary py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90">' + tr("auth.newLink") + "</button>" +
+                backBtn) +
+          "</div>" +
+        "</div>";
+      document.getElementById("back-login").addEventListener("click", () => leave("/auth"));
+      const nl = document.getElementById("new-link");
+      if (nl) nl.addEventListener("click", () => leave("/auth?mode=forgot"));
+      const form = document.getElementById("reset-form");
+      if (form) {
+        form.addEventListener("submit", handleSave);
+        app.querySelectorAll('[data-action="toggle-pw"]').forEach((b) => b.addEventListener("click", () => { s.showPw = !s.showPw; render(); }));
+        app.querySelectorAll("[data-f]").forEach((i) => i.addEventListener("input", (e) => { s[i.dataset.f] = e.target.value; }));
+      }
+    }
+
+    ctx.onLang(render);
+    app.innerHTML = '<div id="reset-root"></div>';
     render();
   };
 })();
