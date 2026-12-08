@@ -19,14 +19,8 @@ Needs internet (Tailwind browser build, supabase-js, Google Font Cairo are loade
 - `js/ui.js`          – header, icons, order statuses (0 Pending … 4 Canceled)
 - `js/pages-public.js`– landing + sign in / register (Admin vs Normal User)
 - `js/pages-shop.js`  – shop, cart (place_order RPC), my orders
-- `js/pages-admin.js` – admin: orders, medicines, categories, users
+- `js/pages-admin.js` – admin: orders, medicines, categories, users, admin requests, discount requests, medicine requests
 - `js/app.js`         – hash router (#/shop, #/cart, #/orders, #/admin, #/auth) + auth guard
 
 ## Notes
 - If you deploy it, add the site URL under Supabase → Authentication → URL Configuration so the email-confirmation link returns to it.
-
-## Top Offers + Investors (new)
-1. Run `supabase/offers_investors.sql` once in Supabase → SQL Editor (adds the `investors` table and new `medicines` columns).
-2. Admin → Medicines: each product now has Brand, Investor, Original price, Discount %, Usage details and "Show in Top Offers". The selling price is computed as original × (1 − discount%).
-3. Offers show at the top of the Shop page and on the public landing page (the landing strip only appears if your Supabase policies let signed-out visitors read `medicines`).
-4. Admin → Investors: ranking, best-selling products, and each investor's products with units sold + revenue (Pending/Delivering/Delivered orders only).

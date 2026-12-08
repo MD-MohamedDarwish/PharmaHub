@@ -28,7 +28,6 @@
               '<a href="#/auth" class="rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90">' + tr("home.getStarted") + '</a>' +
             "</div>" +
           "</section>" +
-          '<div id="home-offers"></div>' +
           '<section class="mx-auto grid max-w-6xl gap-6 px-4 pb-20 sm:grid-cols-3">' +
             features.map((f) =>
               '<div class="rounded-2xl border bg-card p-6 shadow-sm">' +
@@ -39,11 +38,6 @@
           "</section>" +
         "</main>" +
       "</div>";
-    // Top Offers strip (silently stays hidden if the products can't be read before sign-in)
-    loadFeaturedOffers().then((offers) => {
-      const slot = document.getElementById("home-offers");
-      if (slot) slot.innerHTML = homeOffersHtml(offers);
-    });
   };
 
   // Set when the page is opened from a "reset password" email link (read by app.js and the reset page)
